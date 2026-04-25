@@ -1,0 +1,10 @@
+[package]
+name = "compositor"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+smithay = { version = "0.3", features = ["backend_winit", "renderer_gl", "use_system_lib", "wayland_frontend"] }
+slog = "2"
+calloop = "0.9"
+wayland-server = "0.29"

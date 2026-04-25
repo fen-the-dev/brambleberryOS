@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>brambleberryOS — High-Level Design</title>
+    <meta
+      name="description"
+      content="brambleberryOS: an open, web-first Linux operating system. Rust compositor, web-native shell, URL-installed extensions, capability-based permissions, and local-first Inference as a system service."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="bg-shape bg-shape-one" aria-hidden="true"></div>
+    <div class="bg-shape bg-shape-two" aria-hidden="true"></div>
+
+    <header class="hero" id="top">
+      <nav class="nav shell">
+        <a class="brand" href="#top">brambleberryOS</a>
+        <button
+          class="nav-toggle"
+          type="button"
+          aria-label="Open navigation menu"
+          aria-expanded="false"
+          aria-controls="nav-menu"
+        >
+          <span class="nav-toggle-bar"></span>
+          <span class="nav-toggle-bar"></span>
+          <span class="nav-toggle-bar"></span>
+        </button>
+        <div class="nav-links" id="nav-menu" hidden>
+          <a href="#motivation">Motivation</a>
+          <a href="#architecture">Architecture</a>
+          <a href="#compositor">Compositor</a>
+          <a href="#shell">Web Shell</a>
+          <a href="#model">Apps + Extensions</a>
+          <a href="#capabilities">Permissions</a>
+          <a href="#inference">Inference Layer</a>
+          <a href="#hardware">Hardware</a>
+          <a href="#prior-art">Prior Art</a>
+          <a href="#milestones">Milestones</a>
+        </div>
+      </nav>
+
+      <div class="hero-inner shell">
+        <p class="eyebrow">HIGH-LEVEL DESIGN DOCUMENT · v0.1 DRAFT</p>
+        <h1>An open, web-first Linux OS.</h1>
+        <p class="lead">
+          No proprietary SDKs. No platform tax. No gatekeepers. Every layer
+          is open, auditable, and replaceable by design — not as an
+          afterthought.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#architecture">Explore the Stack</a>
+          <a class="btn btn-ghost" href="#milestones">See the Milestones</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="shell">
+      <section class="section blockquote-card">
+        <p>
+          "An operating system can be a platform without being a prison.
+          Every layer of this stack is open, auditable, and replaceable by
+          design — not as an afterthought."
+        </p>
+      </section>
+
+      <section class="section" id="motivation">
+        <div class="section-head">
+          <p class="kicker">01 / MOTIVATION</p>
+          <h2>Why This Exists</h2>
+        </div>
+        <p>
+          Modern mobile platforms are extractive by design. App stores take
+          15–30% of every transaction. Proprietary SDKs create lock-in.
+          Permission systems are theater. Inference features route personal data
+          through corporate clouds. The device you own is a platform
+          somebody else controls.
+        </p>
+        <p>
+          This project is a concrete engineering claim: a useful,
+          daily-driveable operating system can be built entirely from open
+          standards — and openness can be a structural property of the
+          architecture, not a marketing promise.
+        </p>
+
+        <h3 class="subhead">Core Ethos</h3>
+        <ul class="feature-list">
+          <li>
+            <strong>Unexploitable by design.</strong> No party — including
+            the OS authors — can extract rent from users or developers. The
+            architecture makes it structurally impossible.
+          </li>
+          <li>
+            <strong>Open by default.</strong> Every layer is open source.
+            Every extension format is a web standard. No proprietary API,
+            no SDK, no certification.
+          </li>
+          <li>
+            <strong>Personal productivity first.</strong> Success is a
+            daily driver the author actually uses — not market share, not
+            a startup exit.
+          </li>
+          <li>
+            <strong>Web platform as architecture.</strong> Chosen for
+            composability, openness, and longevity — not as a shortcut.
+          </li>
+        </ul>
+
+        <div class="callout">
+          <p class="callout-label">THE MASTODON COMPARISON</p>
+          <p>
+            Mastodon didn't win the mainstream. It didn't need to in order
+            to matter. It proved a thesis, attracted aligned users, and
+            demonstrated a social platform can exist outside advertising
+            incentives. This project targets the same kind of success: a
+            working, principled platform a small community genuinely
+            trusts.
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="architecture">
+        <div class="section-head">
+          <p class="kicker">02 / ARCHITECTURE</p>
+          <h2>Four Layers, Clean Seams</h2>
+        </div>
+        <p>
+          The system is four layers interacting through well-defined
+          interfaces. The key choice: the web renderer is not an app
+          running on the OS — it <em>is</em> the OS surface. Analogous to
+          ChromeOS, without the proprietary Chrome infrastructure.
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Layer</th><th>Description</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Linux Kernel</strong></td>
+                <td>Mainline Linux. No custom patches. Hardware abstraction, scheduling, drivers.</td>
+              </tr>
+              <tr>
+                <td><strong>Rust Compositor</strong></td>
+                <td>Thin Wayland compositor. Display surfaces, input, hardware bridges. Exposes capabilities via IPC.</td>
+              </tr>
+              <tr>
+                <td><strong>Web Renderer Shell</strong></td>
+                <td>A web engine runs as the primary shell surface — not inside a window, but as the compositor's display layer.</td>
+              </tr>
+              <tr>
+                <td><strong>Web Components & PWAs</strong></td>
+                <td>All user-facing UI. Extensions are web components. Apps are PWAs. Installed by URL, no gatekeeper.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <figure class="diagram">
+          <img src="system-stack.png" alt="System stack diagram for brambleberryOS" />
+          <figcaption>
+            Core stack: mainline Linux + minimal compositor + web-native shell.
+          </figcaption>
+        </figure>
+        <figure class="diagram">
+          <img src="layer-cake-diagram.png" alt="Layer cake architecture diagram" />
+          <figcaption>
+            Layer boundaries and capability gates between native and web layers.
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="section" id="compositor">
+        <div class="section-head">
+          <p class="kicker">03 / COMPOSITOR</p>
+          <h2>Rust, Thin on Purpose</h2>
+        </div>
+        <p>
+          The compositor does exactly three things: own the display, route
+          input, bridge hardware to the web layer. Nothing else. Keeping
+          it dumb and the web layer rich makes the system easier to port,
+          test, and reason about.
+        </p>
+
+        <div class="two-col">
+          <div>
+            <h3 class="subhead">Responsibilities</h3>
+            <ul class="feature-list">
+              <li>Wayland surfaces, input events, z-ordering</li>
+              <li>Power, connectivity, sensors, audio routing</li>
+              <li>Capability IPC over a Unix domain socket</li>
+              <li>Inference routing to local daemon or LAN endpoints</li>
+            </ul>
+          </div>
+          <div>
+            <h3 class="subhead">Explicitly <em>Not</em></h3>
+            <ul class="feature-list">
+              <li>No native UI rendering — no GTK, no system chrome</li>
+              <li>No app lifecycle management — the shell handles it</li>
+              <li>No permission UI — prompts are web components</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3 class="subhead">Technology Choices</h3>
+        <p>
+          <strong>Rust</strong> for memory safety without a GC at the
+          compositor level. <strong>Smithay</strong> (pure Rust Wayland)
+          preferred; wlroots bindings as pragmatic fallback. IPC over Unix
+          domain sockets with JSON or Cap'n Proto.
+        </p>
+      </section>
+
+      <section class="section" id="shell">
+        <div class="section-head">
+          <p class="kicker">04 / WEB SHELL</p>
+          <h2>Everything You See Is a Web Page</h2>
+        </div>
+        <p>
+          The shell is a collection of standard web components composing
+          the visible interface of the OS. Every UI element is an
+          auditable, replaceable HTML/CSS/JS component.
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Component</th><th>Purpose</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>&lt;system-launcher&gt;</code></td><td>App grid, search, recents. The home screen.</td></tr>
+              <tr><td><code>&lt;status-bar&gt;</code></td><td>Time, battery, Wi-Fi, BT, notification count.</td></tr>
+              <tr><td><code>&lt;notification-center&gt;</code></td><td>Notification tray, grouped by app.</td></tr>
+              <tr><td><code>&lt;permission-prompt&gt;</code></td><td>Capability grant UI. Declarative, human-readable.</td></tr>
+              <tr><td><code>&lt;lock-screen&gt;</code></td><td>Auth surface. PIN, biometric where available.</td></tr>
+              <tr><td><code>&lt;settings-shell&gt;</code></td><td>Connectivity, display, Inference models, extensions.</td></tr>
+              <tr><td><code>&lt;quick-settings&gt;</code></td><td>Slide-down toggles, brightness, volume.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="subhead">Shell API Surface</h3>
+        <p>
+          A small set of JavaScript APIs bridges to the compositor — the
+          way browsers expose <code>navigator.geolocation</code>. Trusted
+          shell components only, not arbitrary PWAs.
+        </p>
+        <div class="code-card">
+          <pre><code>navigator.system.battery         // battery level + charging state
+navigator.system.connectivity    // Wi-Fi, BT, network status
+navigator.inference.complete(opts)      // inference routing (see §Inference)
+navigator.capabilities.request() // trigger a permission prompt</code></pre>
+        </div>
+
+        <h3 class="subhead">Theming</h3>
+        <p>
+          CSS custom properties define the theming contract. Any component
+          that respects it is automatically themeable. Themes install by
+          URL, exactly like extensions — no proprietary theming SDK.
+        </p>
+      </section>
+
+      <section class="section split" id="model">
+        <div>
+          <div class="section-head">
+            <p class="kicker">05 / APPS + EXTENSIONS</p>
+            <h2>PWAs + URL Extensions</h2>
+          </div>
+          <p>
+            Apps are PWAs. There is no other app format — that's the
+            thesis. Extensions are standard web components installable by
+            URL. No app store, no approval bottleneck, no SDK.
+          </p>
+          <ul class="feature-list">
+            <li>Any URL is a potential app. Zero-friction distribution.</li>
+            <li>PWA APIs are W3C-specified; apps work in any browser.</li>
+            <li>Install extensions by pointing the OS at a URL.</li>
+            <li>Manifest declares capabilities up front.</li>
+            <li>User approves before the component mounts into a slot.</li>
+            <li>Revocation is instant from settings.</li>
+          </ul>
+        </div>
+        <figure class="diagram">
+          <img
+            src="url-to-extension-flow.png"
+            alt="Flow from URL to extension installation"
+          />
+          <figcaption>
+            URL input → manifest fetch → capability review → shell mount.
+          </figcaption>
+        </figure>
+
+        <div class="full-col">
+          <h3 class="subhead">What PWAs Get On This Platform</h3>
+          <p>
+            Because the web renderer is the shell surface, not a sandboxed
+            browser tab, PWAs can hold deeper capabilities than in a
+            conventional browser — always subject to user grant.
+          </p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Capability</th><th>Notes</th></tr></thead>
+              <tbody>
+                <tr><td>Persistent background execution</td><td>Service workers with fewer artificial constraints.</td></tr>
+                <tr><td>Local Inference</td><td><code>navigator.inference</code> with a capability grant.</td></tr>
+                <tr><td>Cross-app context (read-only)</td><td><code>inference:context:screen</code>, explicit grant.</td></tr>
+                <tr><td>Hardware access</td><td>Camera, mic, sensors — capability-gated, never implicit.</td></tr>
+                <tr><td>Full-screen display</td><td>System chrome optionally hidden.</td></tr>
+                <tr><td>Filesystem (scoped)</td><td>To user-approved directories only.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 class="subhead">Example Extension Manifest</h3>
+          <div class="code-card">
+            <pre><code>{
+  "name": "weather-widget",
+  "display_name": "Current Weather",
+  "entry": "./weather-widget.js",
+  "capabilities": [
+    "location:coarse",
+    "network:fetch",
+    "inference:local"
+  ],
+  "slots": ["home-screen", "lock-screen"]
+}</code></pre>
+          </div>
+
+          <div class="callout">
+            <p class="callout-label">WHY THIS MATTERS</p>
+            <p>
+              The extension catalog is the open web. Inference-generated
+              extensions are first-class — "make me a widget that shows my
+              next calendar event as a train departure board" becomes a
+              real user action. A component that works here works in any
+              browser supporting custom elements. The OS cannot trap
+              developers.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="capabilities">
+        <div class="section-head">
+          <p class="kicker">06 / PERMISSIONS</p>
+          <h2>Capabilities, Declared Up Front</h2>
+        </div>
+        <p>
+          Permissions are declared in the manifest, not requested at
+          runtime. The prompt is shown once, at install, in plain
+          language. There are no pop-ups during use.
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Capability</th><th>Meaning</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>location:precise</code> / <code>location:coarse</code></td><td>GPS or approximate location.</td></tr>
+              <tr><td><code>network:fetch</code></td><td>Outbound HTTP requests.</td></tr>
+              <tr><td><code>network:fetch:restricted</code></td><td>Only to manifest-declared domains.</td></tr>
+              <tr><td><code>inference:local</code></td><td>On-device inference — never leaves the device.</td></tr>
+              <tr><td><code>inference:lan</code></td><td>Local network inference endpoints.</td></tr>
+              <tr><td><code>inference:remote</code></td><td>User-configured remote endpoint.</td></tr>
+              <tr><td><code>inference:context:screen</code></td><td>Read current screen content (cross-app, explicit grant).</td></tr>
+              <tr><td><code>inference:context:clipboard</code></td><td>Read clipboard content.</td></tr>
+              <tr><td><code>storage:local</code></td><td>Persistent storage, scoped to the component.</td></tr>
+              <tr><td><code>camera</code> / <code>microphone</code></td><td>Hardware capture devices.</td></tr>
+              <tr><td><code>notifications:push</code></td><td>Send notifications.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="subhead">Design Principles</h3>
+        <ul class="feature-list">
+          <li><strong>Additive only.</strong> An extension can only do what it declared. It cannot escalate.</li>
+          <li><strong>Instant revocation</strong> from settings, at any time.</li>
+          <li><strong>Inference context never flows sideways.</strong> Screen → inference, never app A → app B. This blocks the surveillance model ad platforms depend on.</li>
+          <li><strong>The capability list is the audit trail.</strong> A reviewer can understand an extension's blast radius at a glance.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="inference">
+        <div class="section-head">
+          <p class="kicker">07 / INFERENCE</p>
+          <h2>Inference Routing as System Infrastructure</h2>
+        </div>
+        <p>
+          Inference is not an app. It is a system service — like networking or
+          storage — that any component can request, subject to capability
+          grants. What models run, where inference happens, and what data
+          is shared stays entirely in the user's hands.
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Tier</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>On-Device</strong><br><code>inference:local</code></td>
+                <td>Quantized models (GGUF) via llama.cpp with Vulkan compute. Works offline. Nothing leaves the device. AMD RDNA2 handles 7B Q4 respectably.</td>
+              </tr>
+              <tr>
+                <td><strong>Local Network</strong><br><code>inference:lan</code></td>
+                <td>Home server, NAS, or desktop via mDNS/Avahi. 70B+ models, image generation. Trusted tier — no internet required.</td>
+              </tr>
+              <tr>
+                <td><strong>Remote</strong><br><code>inference:remote</code></td>
+                <td>Any OpenAI-compatible endpoint, user-configured. Opt-in only. The OS never phones home by default.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <figure class="diagram">
+          <img src="ai-routing-diagram.png" alt="Inference routing diagram" />
+          <figcaption>
+            Trust-aware routing between local, LAN, and optional remote tiers.
+          </figcaption>
+        </figure>
+
+        <h3 class="subhead">The <code>navigator.inference</code> API</h3>
+        <p>
+          Intentionally close to the W3C Prompt API proposal — ahead of
+          the curve rather than inventing a proprietary interface.
+        </p>
+        <div class="code-card">
+          <pre><code>const result = await navigator.inference.complete({
+  prompt: "Summarize the selected text",
+  context: ["screen", "clipboard"],  // requires capability grants
+  model: "local/preferred"           // routing hint, not hard requirement
+});</code></pre>
+        </div>
+
+        <h3 class="subhead">Model Registry</h3>
+        <p>
+          The system ships a curated model manifest (JSON) listing
+          available models, sizes, capabilities, and sources. The manifest
+          is just a URL. Users can add third-party registries like apt
+          sources. No gatekeeping. Onboarding asks "What do you want Inference to
+          help with?" and recommends based on answers and storage. LAN
+          endpoints (e.g. Ollama) auto-discover via mDNS.
+        </p>
+
+        <div class="callout">
+          <p class="callout-label">KEY PRINCIPLE</p>
+          <p>
+            Inference should be a system service, not a platform. Every major OS
+            vendor is currently using Inference as a lock-in vector. This system
+            inverts that: Inference is infrastructure, like networking — open,
+            composable, and replaceable.
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="hardware">
+        <div class="section-head">
+          <p class="kicker">08 / HARDWARE</p>
+          <h2>Driver Openness First</h2>
+        </div>
+        <p>
+          Hardware is selected on driver openness first, specs second. The
+          Steam Deck running mainline Linux is the initial target —
+          chosen for driver quality, not TDP. Qualcomm Adreno needs
+          firmware blobs; Mali via Panfrost lags new generations; modems
+          are almost universally proprietary. The Deck sidesteps most of
+          this.
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Component</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>GPU (AMD RDNA2)</td><td>Excellent Mesa/RADV. Vulkan compute for local Inference without ROCm. No firmware blobs for core function.</td></tr>
+              <tr><td>CPU (Zen 2 APU)</td><td>x86_64, well-supported by mainline Linux.</td></tr>
+              <tr><td>Input</td><td>Physical controls map cleanly to a mobile-ish UI. Touchscreen available.</td></tr>
+              <tr><td>Wi-Fi / BT</td><td>Standard peripherals, upstream driver support.</td></tr>
+              <tr><td>Modem / Camera</td><td>Explicitly out of scope for v0. Keeps the driver surface tractable.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <figure class="diagram">
+          <img
+            src="hardware-target-map.png"
+            alt="Hardware target map comparing Steam Deck and RK3588"
+          />
+          <figcaption>
+            Initial x86_64 focus, then ARM (RK3588) with dedicated NPU path.
+          </figcaption>
+        </figure>
+
+        <h3 class="subhead">Long-Term: RK3588 ARM Port</h3>
+        <p>
+          Once stable on the Deck, the compositor ports to ARM targeting
+          the RK3588. Its dedicated NPU means on-device Inference has a fast
+          path that doesn't compete with the GPU. The web shell layer
+          ports without significant rework — it's already
+          architecture-independent.
+        </p>
+      </section>
+
+      <section class="section" id="prior-art">
+        <div class="section-head">
+          <p class="kicker">09 / PRIOR ART</p>
+          <h2>What Came Before, And What's Different</h2>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Project</th><th>Relationship</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>Firefox OS / B2G</strong><br>(2013–2016)</td>
+                <td>Most direct ancestor. Gaia UI was entirely HTML/CSS/JS. Killed by Mozilla for commercial, not technical, reasons. Lesson: distribution and hardware matter as much as architecture.</td>
+              </tr>
+              <tr>
+                <td><strong>Capyloon</strong></td>
+                <td>Built by Firefox OS alumni on Gecko. Leans into IPFS and decentralized identity; app model is content-addressed bundles, not URL-installable components.</td>
+              </tr>
+              <tr>
+                <td><strong>Greenfield</strong></td>
+                <td>Wayland compositor in HTML5/WASM. Proves "web as compositor" is viable. A proof-of-concept, not a mobile OS.</td>
+              </tr>
+              <tr>
+                <td><strong>Phosh / postmarketOS</strong></td>
+                <td>Active, healthy Linux mobile ecosystem. Bets on GTK/GNOME native toolkits — philosophically opposed. Different answer to the same question.</td>
+              </tr>
+              <tr>
+                <td><strong>ChromeOS</strong></td>
+                <td>Proves "web renderer as shell" at scale. Entirely proprietary, Google-controlled. Existence proof without the values.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="subhead">What Makes This Distinct</h3>
+        <p>No existing project combines all of the following:</p>
+        <ul class="feature-list">
+          <li>Thin Rust/native compositor — not Gecko, not GTK</li>
+          <li>Web renderer as the primary shell surface, not an embedded runtime</li>
+          <li>Standard web components as the extension and widget model</li>
+          <li>Capability-based, declarative, human-readable permissions</li>
+          <li>PWAs installable by URL, no central gatekeeper</li>
+          <li>Inference as a system service with local-first, tiered inference routing</li>
+        </ul>
+      </section>
+
+      <section class="section" id="milestones">
+        <div class="section-head">
+          <p class="kicker">10 / DELIVERY</p>
+          <h2>Milestones That Prove the Thesis</h2>
+        </div>
+        <p>
+          Success is a daily driver the author uses. Milestones are
+          ordered to demonstrate the thesis as early as possible — each
+          one is a credible demo, not just a checkpoint.
+        </p>
+        <ol class="milestones">
+          <li><strong>M0 — Hello World.</strong> Rust compositor running. Web renderer shows a static HTML page fullscreen on the Deck. <em>Days.</em></li>
+          <li><strong>M1 — Web Shell.</strong> Status bar, launcher grid, gesture navigation mounted as web components. <em>Weeks.</em></li>
+          <li><strong>M2 — First PWA.</strong> A PWA launches, runs, closes, returns to home. Touch works. <em>Weeks.</em></li>
+          <li><strong>M3 — First Extension.</strong> A web component installs via URL and appears in the shell. <strong>The thesis is proven.</strong></li>
+          <li><strong>M4 — Prototype Alpha.</strong> Full home screen, Wi-Fi settings, lock screen. Usable day-to-day.</li>
+          <li><strong>M5 — Inference Integration.</strong> Local model selected at setup. <code>navigator.inference</code> live. Writing assistant as reference extension.</li>
+          <li><strong>M6 — Daily Driver.</strong> Stable as the author's primary device. Extension ecosystem seeded. Developer docs.</li>
+        </ol>
+
+        <div class="callout">
+          <p class="callout-label">SEQUENCING PRINCIPLE</p>
+          <p>
+            M3 — web component installs via URL, appears in shell — is
+            the moment where the entire architectural thesis is
+            demonstrably true. Everything after M3 is refinement.
+          </p>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="footer shell">
+      <p>brambleberryOS — High-Level Design v0.1 Draft</p>
+      <a href="#top">Back to top</a>
+    </footer>
+
+    <script>
+      (function () {
+        var toggle = document.querySelector(".nav-toggle");
+        var menu = document.getElementById("nav-menu");
+        if (!toggle || !menu) return;
+
+        function setOpen(open) {
+          toggle.setAttribute("aria-expanded", String(open));
+          toggle.classList.toggle("is-open", open);
+          menu.classList.toggle("is-open", open);
+          if (open) {
+            menu.removeAttribute("hidden");
+          } else {
+            menu.setAttribute("hidden", "");
+          }
+        }
+
+        toggle.addEventListener("click", function () {
+          setOpen(toggle.getAttribute("aria-expanded") !== "true");
+        });
+
+        menu.addEventListener("click", function (e) {
+          if (e.target.tagName === "A") setOpen(false);
+        });
+
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") setOpen(false);
+        });
+      })();
+    </script>
+  </body>
+</html>
