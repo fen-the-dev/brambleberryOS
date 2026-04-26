@@ -110,6 +110,31 @@ xhost +localhost
 
 This path is useful for quick experiments, but can render a white window depending on Mesa/XQuartz behavior.
 
+### 6. Run on a real TTY (bare VT, DRM/KMS)
+
+This is the path where the compositor owns the display directly (not nested inside KDE/X11/RDP).
+
+On your Linux target machine:
+
+1. Switch to a Linux VT (for example `Ctrl+Alt+F2`) and log in there.
+2. Stop your display manager so it releases the GPU (example: `sudo systemctl stop sddm`).
+3. Start the compositor on DRM:
+
+```sh
+cd /path/to/brambleberryOS
+./scripts/run-vt.sh
+```
+
+Useful variants:
+
+```sh
+./scripts/run-vt.sh --release
+./scripts/run-vt.sh --feature session_libseat
+./scripts/run-vt.sh --drm-device /dev/dri/card1
+```
+
+The script refuses to run from nested desktop sessions and requires a real `/dev/ttyN`.
+
 ## Steam Deck
 
 The Steam Deck running mainline Linux is the primary deployment target. Cross-compilation and deployment instructions will land here once the M0 milestone is complete.
