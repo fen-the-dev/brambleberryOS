@@ -1,0 +1,1 @@
+We're cross-compiling for Linux. The build toolchain is set up via Orbstack — use orb run cargo build (or whatever the orb name is) to run cargo inside the Linux environment instead of building natively on macOS.
