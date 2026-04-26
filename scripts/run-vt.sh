@@ -98,6 +98,11 @@ if [[ "${#compositor_args[@]}" -gt 0 ]]; then
   cargo_cmd+=("${compositor_args[@]}")
 fi
 
+if [[ "${session_feature}" == "none" ]] && [[ "$(id -u)" -ne 0 ]]; then
+  echo "warning: --feature none requires root or CAP_SYS_ADMIN to open /dev/dri/card*." >&2
+  echo "         Either run as root (sudo) or use --feature session_logind / session_libseat." >&2
+fi
+
 echo "Launching compositor on DRM backend from ${tty_path}..."
 echo "Session feature: ${session_feature}"
 if [[ -n "${drm_device}" ]]; then

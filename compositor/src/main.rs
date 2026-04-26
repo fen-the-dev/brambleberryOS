@@ -282,20 +282,25 @@ impl BackendKind {
                 if let Some(backend) = Self::parse(value) {
                     return backend;
                 }
+                eprintln!("warning: unrecognized --backend value {:?}, ignoring (valid: winit, drm)", value);
             } else if arg == "--backend" {
                 if let Some(value) = args.next() {
                     if let Some(backend) = Self::parse(&value) {
                         return backend;
                     }
+                    eprintln!("warning: unrecognized --backend value {:?}, ignoring (valid: winit, drm)", value);
                 }
             }
         }
 
-        std::env::var("COMPOSITOR_BACKEND")
-            .ok()
-            .as_deref()
-            .and_then(Self::parse)
-            .unwrap_or(Self::Winit)
+        if let Ok(value) = std::env::var("COMPOSITOR_BACKEND") {
+            if let Some(backend) = Self::parse(&value) {
+                return backend;
+            }
+            eprintln!("warning: unrecognized COMPOSITOR_BACKEND value {:?}, ignoring (valid: winit, drm)", value);
+        }
+
+        Self::Winit
     }
 }
 
