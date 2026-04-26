@@ -1,0 +1,32 @@
+# --- OS-specific files (macOS + Linux) ---
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+Icon?
+
+# Linux desktop trash/temp metadata
+.Trash-*
+
+# --- Editor and IDE files ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- Logs and local env ---
+*.log
+.env
+.env.*
+
+# --- Rust ---
+target/
+
+# --- Optional frontend tooling outputs ---
+node_modules/
+dist/
+build/
