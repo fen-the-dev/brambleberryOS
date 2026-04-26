@@ -453,7 +453,7 @@ fn find_first_drm_card() -> Option<PathBuf> {
 
 #[cfg(target_os = "linux")]
 fn add_output_global(display: &mut Display, mode_size: (i32, i32)) {
-    let output = Output::new(
+    let (output, _global) = Output::new(
         display,
         "display".into(),
         PhysicalProperties {
@@ -469,7 +469,7 @@ fn add_output_global(display: &mut Display, mode_size: (i32, i32)) {
         refresh: 60_000,
     };
     output.set_preferred(mode);
-    output.change_current_state(Some(mode), None, None);
+    output.change_current_state(Some(mode), None, None, None);
 }
 
 #[cfg(target_os = "linux")]
