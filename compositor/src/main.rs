@@ -40,6 +40,10 @@ use smithay::reexports::nix::fcntl::OFlag;
 #[cfg(target_os = "linux")]
 use smithay::utils::signaling::{Linkable, Signaler};
 #[cfg(target_os = "linux")]
+use smithay::wayland::output::{Mode as OutputMode, Output, PhysicalProperties};
+#[cfg(target_os = "linux")]
+use smithay::reexports::wayland_server::protocol::wl_output::Subpixel as WlSubpixel;
+#[cfg(target_os = "linux")]
 use std::os::unix::io::{AsRawFd, IntoRawFd, RawFd};
 #[cfg(target_os = "linux")]
 use std::path::PathBuf;
@@ -448,6 +452,27 @@ fn find_first_drm_card() -> Option<PathBuf> {
 }
 
 #[cfg(target_os = "linux")]
+fn add_output_global(display: &mut Display, mode_size: (i32, i32)) {
+    let output = Output::new(
+        display,
+        "display".into(),
+        PhysicalProperties {
+            size: (270, 170).into(),
+            subpixel: WlSubpixel::Unknown,
+            make: "Generic".into(),
+            model: "Generic".into(),
+        },
+        None::<slog::Logger>,
+    );
+    let mode = OutputMode {
+        size: mode_size.into(),
+        refresh: 60_000,
+    };
+    output.set_preferred(mode);
+    output.change_current_state(Some(mode), None, None);
+}
+
+#[cfg(target_os = "linux")]
 fn drm_render_loop(
     display: &mut Display,
     state: &Rc<RefCell<State>>,
@@ -497,6 +522,8 @@ fn run_drm_backend(display: &mut Display, state: &Rc<RefCell<State>>) {
                 init_drm_runtime(session_fd, &signaler).expect("Failed to initialize DRM backend");
             let runtime = Rc::new(RefCell::new(runtime));
 
+            add_output_global(display, runtime.borrow().mode_size);
+
             let mut event_loop: EventLoop<()> =
                 EventLoop::try_new().expect("Failed to create event loop");
             {
@@ -538,6 +565,8 @@ fn run_drm_backend(display: &mut Display, state: &Rc<RefCell<State>>) {
             let (drm_device, runtime) =
                 init_drm_runtime(session_fd, &signaler).expect("Failed to initialize DRM backend");
             let runtime = Rc::new(RefCell::new(runtime));
+
+            add_output_global(display, runtime.borrow().mode_size);
 
             let mut event_loop: EventLoop<()> =
                 EventLoop::try_new().expect("Failed to create event loop");
