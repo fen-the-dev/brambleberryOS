@@ -40,7 +40,7 @@ use smithay::reexports::nix::fcntl::OFlag;
 #[cfg(target_os = "linux")]
 use smithay::utils::signaling::{Linkable, Signaler};
 #[cfg(target_os = "linux")]
-use std::os::unix::io::{AsRawFd, RawFd};
+use std::os::unix::io::{AsRawFd, IntoRawFd, RawFd};
 #[cfg(target_os = "linux")]
 use std::path::PathBuf;
 
@@ -365,21 +365,9 @@ impl DrmRuntime {
 
 #[cfg(target_os = "linux")]
 fn init_drm_runtime(
-    session: &mut AutoSession,
+    session_fd: SessionFd,
     signaler: &Signaler<SessionSignal>,
 ) -> Result<(DrmDevice<SessionFd>, DrmRuntime), String> {
-    let gpu_path = std::env::var_os("COMPOSITOR_DRM_DEVICE")
-        .map(PathBuf::from)
-        .or_else(find_first_drm_card)
-        .ok_or_else(|| String::from("no DRM device found under /dev/dri/card*"))?;
-
-    let flags = OFlag::O_RDWR | OFlag::O_CLOEXEC | OFlag::O_NOCTTY | OFlag::O_NONBLOCK;
-    let session_fd = SessionFd(
-        session
-            .open(&gpu_path, flags)
-            .map_err(|e| format!("failed to open {gpu_path:?} through session: {e:?}"))?,
-    );
-
     let mut drm_device = DrmDevice::new(session_fd.clone(), true, None::<slog::Logger>)
         .map_err(|e| format!("failed to initialize DRM device: {e}"))?;
     drm_device.link(signaler.clone());
@@ -460,37 +448,12 @@ fn find_first_drm_card() -> Option<PathBuf> {
 }
 
 #[cfg(target_os = "linux")]
-fn run_drm_backend(display: &mut Display, state: &Rc<RefCell<State>>) {
-    let (mut session, notifier) =
-        AutoSession::new(None::<slog::Logger>).expect("Failed to initialize a seat session");
-    let signaler = notifier.signaler();
-
-    let (drm_device, runtime) =
-        init_drm_runtime(&mut session, &signaler).expect("Failed to initialize DRM backend");
-    let runtime = Rc::new(RefCell::new(runtime));
-
-    let mut event_loop: EventLoop<()> = EventLoop::try_new().expect("Failed to create event loop");
-    {
-        let runtime = runtime.clone();
-        event_loop
-            .handle()
-            .insert_source(drm_device, move |event, _, _| match event {
-                DrmEvent::VBlank(_) => {
-                    if let Err(err) = runtime.borrow_mut().on_vblank() {
-                        eprintln!("vblank handling failed: {err}");
-                    }
-                }
-                DrmEvent::Error(err) => {
-                    eprintln!("drm event error: {:?}", err);
-                }
-            })
-            .expect("Failed to register DRM event source");
-    }
-    event_loop
-        .handle()
-        .insert_source(notifier, |(), _, _| {})
-        .expect("Failed to register session notifier");
-
+fn drm_render_loop(
+    display: &mut Display,
+    state: &Rc<RefCell<State>>,
+    mut event_loop: EventLoop<()>,
+    runtime: Rc<RefCell<DrmRuntime>>,
+) {
     loop {
         event_loop
             .dispatch(Some(Duration::from_millis(16)), &mut ())
@@ -509,6 +472,94 @@ fn run_drm_backend(display: &mut Display, state: &Rc<RefCell<State>>) {
                 }
                 Err(err) => eprintln!("drm render failed: {err}"),
             }
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn run_drm_backend(display: &mut Display, state: &Rc<RefCell<State>>) {
+    let gpu_path = std::env::var_os("COMPOSITOR_DRM_DEVICE")
+        .map(PathBuf::from)
+        .or_else(find_first_drm_card)
+        .expect("no DRM device found under /dev/dri/card*");
+
+    match AutoSession::new(None::<slog::Logger>) {
+        Some((mut session, notifier)) => {
+            let signaler = notifier.signaler();
+            let flags = OFlag::O_RDWR | OFlag::O_CLOEXEC | OFlag::O_NOCTTY | OFlag::O_NONBLOCK;
+            let session_fd = SessionFd(
+                session
+                    .open(&gpu_path, flags)
+                    .expect("failed to open DRM device through session"),
+            );
+
+            let (drm_device, runtime) =
+                init_drm_runtime(session_fd, &signaler).expect("Failed to initialize DRM backend");
+            let runtime = Rc::new(RefCell::new(runtime));
+
+            let mut event_loop: EventLoop<()> =
+                EventLoop::try_new().expect("Failed to create event loop");
+            {
+                let runtime = runtime.clone();
+                event_loop
+                    .handle()
+                    .insert_source(drm_device, move |event, _, _| match event {
+                        DrmEvent::VBlank(_) => {
+                            if let Err(err) = runtime.borrow_mut().on_vblank() {
+                                eprintln!("vblank handling failed: {err}");
+                            }
+                        }
+                        DrmEvent::Error(err) => {
+                            eprintln!("drm event error: {:?}", err);
+                        }
+                    })
+                    .expect("Failed to register DRM event source");
+            }
+            event_loop
+                .handle()
+                .insert_source(notifier, |(), _, _| {})
+                .expect("Failed to register session notifier");
+
+            drm_render_loop(display, state, event_loop, runtime);
+        }
+        None => {
+            // No seat session (e.g. running as root over SSH). Open the DRM
+            // device directly — no VT switching support, but sufficient for
+            // hardware validation.
+            eprintln!("No seat session available; opening DRM device directly (requires root).");
+            let file = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(&gpu_path)
+                .unwrap_or_else(|e| panic!("failed to open {gpu_path:?} directly: {e}"));
+            let session_fd = SessionFd(file.into_raw_fd());
+            let signaler = Signaler::new();
+
+            let (drm_device, runtime) =
+                init_drm_runtime(session_fd, &signaler).expect("Failed to initialize DRM backend");
+            let runtime = Rc::new(RefCell::new(runtime));
+
+            let mut event_loop: EventLoop<()> =
+                EventLoop::try_new().expect("Failed to create event loop");
+            {
+                let runtime = runtime.clone();
+                event_loop
+                    .handle()
+                    .insert_source(drm_device, move |event, _, _| match event {
+                        DrmEvent::VBlank(_) => {
+                            if let Err(err) = runtime.borrow_mut().on_vblank() {
+                                eprintln!("vblank handling failed: {err}");
+                            }
+                        }
+                        DrmEvent::Error(err) => {
+                            eprintln!("drm event error: {:?}", err);
+                        }
+                    })
+                    .expect("Failed to register DRM event source");
+            }
+            // No session notifier in direct mode — VT switching is not supported.
+
+            drm_render_loop(display, state, event_loop, runtime);
         }
     }
 }
