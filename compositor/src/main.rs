@@ -3,7 +3,7 @@ use std::ffi::OsString;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use smithay::backend::input::InputBackend;
+use smithay::backend::input::{InputBackend, InputEvent};
 use smithay::backend::renderer::gles2::{Gles2Error, Gles2Renderer, Gles2Texture};
 use smithay::backend::renderer::{Frame, ImportShm, Transform};
 use smithay::backend::winit;
@@ -217,21 +217,46 @@ where
 
 fn run_winit_backend(display: &mut Display, state: &Rc<RefCell<State>>) {
     let (mut backend, mut input) = winit::init(None).expect("Failed to init winit backend");
+    let mut should_render = true;
+    backend.window().request_redraw();
 
     loop {
-        input.dispatch_new_events(|_event| {}).ok();
+        if let Err(err) = input.dispatch_new_events(|event| {
+            if matches!(
+                event,
+                InputEvent::Special(winit::WinitEvent::Refresh)
+                    | InputEvent::Special(winit::WinitEvent::Resized { .. })
+            ) {
+                should_render = true;
+            }
+        }) {
+            eprintln!("winit input dispatch failed: {:?}", err);
+        }
 
-        let state_ref = Rc::clone(state);
-        backend
-            .render(|renderer: &mut Gles2Renderer, frame| {
+        if state.borrow().needs_redraw {
+            should_render = true;
+        }
+
+        if should_render {
+            let state_ref = Rc::clone(state);
+            if let Err(err) = backend.render(|renderer: &mut Gles2Renderer, frame| {
                 if let Err(err) = render_windows(renderer, frame, &state_ref) {
                     eprintln!("winit render failed: {:?}", err);
                 }
-            })
-            .ok();
+            }) {
+                eprintln!("winit backend render failed: {:?}", err);
+            } else {
+                should_render = false;
+                state.borrow_mut().needs_redraw = false;
+            }
+
+            backend.window().request_redraw();
+        }
 
         display.flush_clients(&mut ());
-        display.dispatch(Duration::from_millis(16), &mut ()).ok();
+        if let Err(err) = display.dispatch(Duration::from_millis(16), &mut ()) {
+            eprintln!("wayland dispatch failed: {:?}", err);
+        }
     }
 }
 

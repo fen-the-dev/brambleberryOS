@@ -59,19 +59,56 @@ The first build pulls and compiles smithay's tree (~5 min). Subsequent builds ar
 
 > **Important:** never run plain `cargo` from macOS against `compositor/` — `libudev-sys`'s build script will fail because pkg-config can't find `libudev` on Darwin. Always prefix with `orb run -m devvm`.
 
-### 5. Run it
+### 5. Run it (recommended: RDP)
 
-The compositor uses the winit backend and opens a nested window from inside the VM. OrbStack forwards GUI windows to macOS, so:
+The most reliable GUI path on macOS is XRDP instead of XQuartz forwarding.
 
-```sh
-orb run -m devvm cargo run
-```
-
-…produces a window on the Mac desktop. The compositor prints its Wayland socket name on startup (e.g. `wayland-1`). To smoke-test it with a real client running inside the same VM:
+One-time setup:
 
 ```sh
-orb run -m devvm bash -lc 'sudo apt install -y weston && WAYLAND_DISPLAY=wayland-1 weston-terminal'
+./scripts/setup-rdp-dev.sh
 ```
+
+Daily start:
+
+```sh
+./scripts/start-rdp-dev.sh
+```
+
+Then open Microsoft Remote Desktop and connect to `localhost:3389`.
+Inside the RDP terminal, run:
+
+```sh
+cd /path/to/brambleberryOS/compositor
+cargo run
+```
+
+Or use the tmux helper for a full dev session (compositor + demo client):
+
+```sh
+cd /path/to/brambleberryOS
+./scripts/dev-session.sh
+```
+
+Useful options:
+
+```sh
+./scripts/dev-session.sh --no-demo
+./scripts/dev-session.sh --display wayland-1 --demo-cmd weston-simple-shm
+```
+
+### 5a. Optional: XQuartz path
+
+If you want to try direct X11 forwarding instead:
+
+```sh
+brew install --cask xquartz
+open -a XQuartz
+xhost +localhost
+./scripts/run-dev.sh
+```
+
+This path is useful for quick experiments, but can render a white window depending on Mesa/XQuartz behavior.
 
 ## Steam Deck
 
