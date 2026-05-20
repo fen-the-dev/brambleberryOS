@@ -2,7 +2,7 @@
 
 An open, web-first Linux operating system. Thin Rust/Wayland compositor, web renderer as the shell surface, PWAs as apps, web components as extensions.
 
-**Website:** [lucaswolford.github.io/brambleberryOS](https://lucaswolford.github.io/brambleberryOS/)
+**Website:** [fen-the-dev.github.io/brambleberryOS](https://fen-the-dev.github.io/brambleberryOS/)
 
 See [DESIGN.md](DESIGN.md) for the full architectural thesis.
 
